@@ -115,7 +115,7 @@ export const TIMELINE_MILESTONES: Milestone[] = [
       'Classes inaugurated in the residence of Late Shri Mamjibhai Alimad Mukhi.',
       'Began with dedicated volunteer teachers and a fervent community spirit to eradicate educational backwardness.'
     ],
-    image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80'
+    image: IMAGES.oldFounder
   },
   {
     id: 'm2',
