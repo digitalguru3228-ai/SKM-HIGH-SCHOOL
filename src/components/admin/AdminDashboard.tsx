@@ -19,6 +19,7 @@ import {
 } from '../../services/api';
 import { SchoolLogo } from '../SchoolLogo';
 import { SiteEditor } from './SiteEditor';
+import { ImageUploadField } from './ImageUploadField';
 import { AdminAccess } from './AdminAccess';
 import { 
   LayoutDashboard, 
@@ -2629,15 +2630,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-500 mb-1">Facility Image URL</label>
-                <input
-                  name="image_url"
-                  defaultValue={editingItem?.image_url || ''}
-                  placeholder="https://... or image asset URL"
-                  className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                />
-              </div>
+              <ImageUploadField
+                name="image_url"
+                label="Facility photograph"
+                folder="facilities"
+                defaultValue={editingItem?.image_url || ''}
+                isDark={isDark}
+              />
 
               <div>
                 <label className="block font-bold text-slate-500 mb-1">Description *</label>
@@ -2715,18 +2714,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const category = (form.elements.namedItem('category') as HTMLSelectElement).value;
                 const highlight = (form.elements.namedItem('highlight') as HTMLInputElement).value;
                 const description = (form.elements.namedItem('description') as HTMLTextAreaElement).value;
+                const image_url = (form.elements.namedItem('image_url') as HTMLInputElement).value;
                 const sort_order = parseInt((form.elements.namedItem('sort_order') as HTMLInputElement).value, 10) || 0;
 
                 try {
                   if (editingItem) {
                     const updated = await api.updateAdminMilestone(editingItem.id, {
-                      period, title, category, highlight, description, sort_order
+                      period, title, category, highlight, description, image_url, sort_order
                     });
                     setMilestones(milestones.map(m => m.id === editingItem.id ? updated : m));
                     showNotification('Milestone updated.');
                   } else {
                     const created = await api.createAdminMilestone({
-                      period, title, category, highlight, description, sort_order
+                      period, title, category, highlight, description, image_url, sort_order
                     });
                     setMilestones([...milestones, created]);
                     showNotification('Milestone added to legacy timeline!');
@@ -2797,6 +2797,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                 />
               </div>
+
+              <ImageUploadField
+                name="image_url"
+                label="Historical milestone photograph"
+                folder="legacy"
+                defaultValue={editingItem?.image_url || ''}
+                isDark={isDark}
+              />
 
               <div>
                 <label className="block font-bold text-slate-500 mb-1">Chronological Sort Order</label>
@@ -3154,14 +3162,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <option value="scouts">Scouts & Guides</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-500 mb-1">Image URL *</label>
-                  <input
+                <div className="col-span-2">
+                  <ImageUploadField
                     name="image_url"
-                    required
+                    label="Gallery photograph"
+                    folder="gallery"
                     defaultValue={editingItem?.image_url || ''}
-                    placeholder="https://... image link"
-                    className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
+                    isDark={isDark}
+                    required
                   />
                 </div>
               </div>
@@ -3299,15 +3307,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-500 mb-1">Photo URL</label>
-                <input
-                  name="photo_url"
-                  defaultValue={editingItem?.photo_url || ''}
-                  placeholder="https://... portrait photo"
-                  className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                />
-              </div>
+              <ImageUploadField
+                name="photo_url"
+                label="Faculty profile photograph"
+                folder="faculty"
+                defaultValue={editingItem?.photo_url || ''}
+                isDark={isDark}
+              />
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button

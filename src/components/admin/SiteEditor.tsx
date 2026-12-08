@@ -10,6 +10,7 @@ import {
   Save,
   Settings2,
 } from "lucide-react";
+import { ImageUploadField } from './ImageUploadField';
 import {
   getAdminSiteContent,
   saveSiteContent,
@@ -260,43 +261,47 @@ export const SiteEditor: React.FC<{
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {group.fields.map((f) => (
-                <label
-                  key={f.key}
-                  className={
-                    f.multiline ? "md:col-span-2 space-y-1.5" : "space-y-1.5"
-                  }
-                >
-                  <span className="text-xs font-bold text-slate-500">
-                    {f.label}
-                  </span>
-                  {f.multiline ? (
-                    <textarea
-                      rows={f.key === "linksText" ? 8 : 3}
-                      className={inputClass}
-                      placeholder={f.placeholder}
-                      value={values[f.key] || ""}
-                      onChange={(e) =>
-                        setValues((v: any) => ({
-                          ...v,
-                          [f.key]: e.target.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <input
-                      className={inputClass}
-                      value={values[f.key] || ""}
-                      onChange={(e) =>
-                        setValues((v: any) => ({
-                          ...v,
-                          [f.key]: e.target.value,
-                        }))
-                      }
-                    />
-                  )}
-                </label>
-              ))}
+              {group.fields.map((f) => {
+                const isHeroImage = selected === "hero" && f.key === "backgroundImage";
+                const isLogoImage = selected === "branding" && f.key === "logoUrl";
+                if (isHeroImage || isLogoImage) {
+                  return (
+                    <div key={f.key} className="md:col-span-2">
+                      <ImageUploadField
+                        name={f.key}
+                        label={f.label}
+                        folder={isLogoImage ? "branding" : "homepage"}
+                        value={values[f.key] || ""}
+                        onChange={(next) => setValues((v: any) => ({ ...v, [f.key]: next }))}
+                        isDark={isDark}
+                      />
+                    </div>
+                  );
+                }
+                return (
+                  <label
+                    key={f.key}
+                    className={f.multiline ? "md:col-span-2 space-y-1.5" : "space-y-1.5"}
+                  >
+                    <span className="text-xs font-bold text-slate-500">{f.label}</span>
+                    {f.multiline ? (
+                      <textarea
+                        rows={f.key === "linksText" ? 8 : 3}
+                        className={inputClass}
+                        placeholder={f.placeholder}
+                        value={values[f.key] || ""}
+                        onChange={(e) => setValues((v: any) => ({ ...v, [f.key]: e.target.value }))}
+                      />
+                    ) : (
+                      <input
+                        className={inputClass}
+                        value={values[f.key] || ""}
+                        onChange={(e) => setValues((v: any) => ({ ...v, [f.key]: e.target.value }))}
+                      />
+                    )}
+                  </label>
+                );
+              })}
             </div>
           )}
           <div className="mt-6 pt-4 border-t border-slate-200/20 flex flex-wrap items-center justify-between gap-3">
