@@ -20,6 +20,7 @@ import {
 import { SchoolLogo } from '../SchoolLogo';
 import { SiteEditor } from './SiteEditor';
 import { ImageUploadField } from './ImageUploadField';
+import { PdfUploadField } from './PdfUploadField';
 import { AdminAccess } from './AdminAccess';
 import { 
   LayoutDashboard, 
@@ -3049,13 +3050,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                   />
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-500 mb-1">Cover Image URL</label>
-                  <input
+                <div className="min-w-0">
+                  <ImageUploadField
                     name="cover_image"
+                    label="Event Cover Image"
+                    folder="events"
                     defaultValue={editingItem?.cover_image || ''}
-                    placeholder="https://... cover image"
-                    className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
+                    isDark={isDark}
+                    helpText="Upload JPG, PNG, WebP or GIF · Maximum 8 MB"
                   />
                 </div>
               </div>
@@ -3382,43 +3384,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-500 mb-1">Category</label>
-                  <input
-                    name="category"
-                    defaultValue="Examinations"
-                    placeholder="Admissions, Exams, Circulars"
-                    className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-500 mb-1">File Name</label>
-                  <input
-                    name="file_name"
-                    defaultValue="timetable_gseb_2026.pdf"
-                    className={`w-full p-2.5 rounded-xl border font-mono ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-500 mb-1">File Size</label>
-                  <input
-                    name="file_size"
-                    defaultValue="1.4 MB"
-                    className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-500 mb-1">Download / URL</label>
-                  <input
-                    name="file_url"
-                    defaultValue="#"
-                    className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                  />
-                </div>
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">Upload Document PDF</label>
+                <PdfUploadField
+                  isDark={isDark}
+                  initialFileName=""
+                  initialFileSize=""
+                  initialFileUrl=""
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
