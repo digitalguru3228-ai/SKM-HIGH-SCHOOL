@@ -3343,7 +3343,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className={`w-full max-w-lg rounded-3xl p-6 border shadow-2xl my-8 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-base">
-                Add Document / Circular PDF
+                {editingItem ? 'Edit Document / Circular PDF' : 'Add Document / Circular PDF'}
               </h3>
               <button onClick={() => setModalType(null)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer">
                 <X className="w-5 h-5" />
@@ -3354,19 +3354,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
-                const title = (form.elements.namedItem('title') as HTMLInputElement).value;
-                const category = (form.elements.namedItem('category') as HTMLInputElement).value;
-                const file_name = (form.elements.namedItem('file_name') as HTMLInputElement).value;
-                const file_size = (form.elements.namedItem('file_size') as HTMLInputElement).value;
-                const file_url = (form.elements.namedItem('file_url') as HTMLInputElement).value;
+                const title = (form.elements.namedItem('title') as HTMLInputElement | null)?.value.trim() || '';
+                const category = (form.elements.namedItem('category') as HTMLInputElement | null)?.value.trim() || '';
+                const file_name = (form.elements.namedItem('file_name') as HTMLInputElement | null)?.value || '';
+                const file_size = (form.elements.namedItem('file_size') as HTMLInputElement | null)?.value || '';
+                const file_url = (form.elements.namedItem('file_url') as HTMLInputElement | null)?.value.trim() || '';
+
+                if (!title || !category || !file_url) {
+                  showNotification('Enter a title and category, then upload a PDF or provide its public URL.', 'error');
+                  return;
+                }
 
                 try {
-                  const created = await api.createDocument({
-                    title, category, file_name, file_size, file_url, status: 'published'
-                  });
-                  setDocuments([created, ...documents]);
-                  showNotification('Document published to downloads portal!');
+                  const payload = { title, category, file_name, file_size, file_url, status: 'published' as const };
+                  if (editingItem) {
+                    const updated = await api.updateDocument(editingItem.id, payload);
+                    setDocuments(prev => prev.map(doc => doc.id === editingItem.id ? updated : doc));
+                    showNotification('Document updated successfully.');
+                  } else {
+                    const created = await api.createDocument(payload);
+                    setDocuments(prev => [created, ...prev]);
+                    showNotification('Document published to downloads portal!');
+                  }
                   api.getAdminStats().then(setStats).catch(() => {});
+                  setEditingItem(null);
                   setModalType(null);
                 } catch (err: any) {
                   showNotification(err.message || 'Operation failed', 'error');
@@ -3379,7 +3390,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <input
                   name="title"
                   required
+                  defaultValue={editingItem?.title || ''}
                   placeholder="e.g. GSEB Board Timetable 2026–27"
+                  className={`w-full p-2.5 rounded-xl border font-bold ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">Category *</label>
+                <input
+                  name="category"
+                  required
+                  defaultValue={editingItem?.category || ''}
+                  placeholder="e.g. Examinations, Admissions, Circulars"
                   className={`w-full p-2.5 rounded-xl border font-bold ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                 />
               </div>
@@ -3388,9 +3411,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <label className="block font-bold text-slate-500 mb-1">Upload Document PDF</label>
                 <PdfUploadField
                   isDark={isDark}
-                  initialFileName=""
-                  initialFileSize=""
-                  initialFileUrl=""
+                  initialFileName={editingItem?.file_name || ''}
+                  initialFileSize={editingItem?.file_size || ''}
+                  initialFileUrl={editingItem?.file_url || ''}
                 />
               </div>
 
@@ -3406,7 +3429,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="submit"
                   className="px-5 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold shadow-md shadow-amber-600/20 cursor-pointer"
                 >
-                  Publish Document
+                  {editingItem ? 'Save Changes' : 'Publish Document'}
                 </button>
               </div>
             </form>
