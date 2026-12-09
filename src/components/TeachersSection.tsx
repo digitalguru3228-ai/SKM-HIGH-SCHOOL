@@ -60,6 +60,7 @@ export const TeachersSection: React.FC<TeachersSectionProps> = ({ theme = 'dark'
     { id: 'science', label: 'Science & Labs' },
     { id: 'commerce', label: 'Commerce & General' },
     { id: 'secondary', label: 'Secondary Section' },
+    { id: 'higher_secondary', label: 'Higher Secondary Section' },
     { id: 'vocational', label: 'Vocational & IT' },
     { id: 'sports', label: 'Physical Training & Scouts' },
   ];
@@ -79,6 +80,7 @@ export const TeachersSection: React.FC<TeachersSectionProps> = ({ theme = 'dark'
           name: s.name,
           role: s.role,
           designation: s.designation,
+          photoUrl: s.photo_url || '',
           department: s.department as any,
           qualifications: s.qualifications,
           experienceYears: s.experience_years,
@@ -96,7 +98,10 @@ export const TeachersSection: React.FC<TeachersSectionProps> = ({ theme = 'dark'
 
   const filteredTeachers = useMemo(() => {
     return teachersList.filter((teacher) => {
-      const matchesDept = selectedDept === 'all' || teacher.department === selectedDept;
+      const matchesDept = selectedDept === 'all' ||
+        (selectedDept === 'secondary' && (teacher.role === 'secondary' || teacher.role === 'Secondary')) ||
+        (selectedDept === 'higher_secondary' && (teacher.role === 'higher_secondary' || teacher.role === 'Higher Secondary')) ||
+        (!['secondary', 'higher_secondary'].includes(selectedDept) && teacher.department === selectedDept);
       const matchesQuery = 
         teacher.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         teacher.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -258,9 +263,13 @@ export const TeachersSection: React.FC<TeachersSectionProps> = ({ theme = 'dark'
                     {/* Top Profile Header */}
                     <div className="mb-4 flex min-w-0 items-start gap-3">
                       
-                      {/* Stylized Avatar Pill */}
-                      <div className={`h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br ${teacher.avatarColor || 'from-amber-500 to-amber-700'} flex shrink-0 items-center justify-center border border-white/20 text-base font-extrabold text-white shadow-md`}>
-                        {teacher.name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('')}
+                      {/* Uploaded faculty photo, with initials fallback */}
+                      <div className={`h-12 w-12 sm:h-14 sm:w-14 rounded-2xl overflow-hidden bg-gradient-to-br ${teacher.avatarColor || 'from-amber-500 to-amber-700'} flex shrink-0 items-center justify-center border border-white/20 text-base font-extrabold text-white shadow-md`}>
+                        {teacher.photoUrl ? (
+                          <img src={teacher.photoUrl} alt={teacher.name} className="h-full w-full object-cover" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                        ) : (
+                          teacher.name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('')
+                        )}
                       </div>
 
                       {/* Name & Role */}
@@ -288,8 +297,8 @@ export const TeachersSection: React.FC<TeachersSectionProps> = ({ theme = 'dark'
                         }`}>
                           {teacher.name}
                         </h3>
-                        <p className={`mt-0.5 break-words text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          {teacher.role}
+                        <p className={`mt-1 text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {teacher.role === 'higher_secondary' || teacher.role === 'Higher Secondary' ? 'Higher Secondary Section' : teacher.role === 'secondary' || teacher.role === 'Secondary' ? 'Secondary Section' : (teacher.role || 'Faculty')}
                         </p>
                       </div>
 

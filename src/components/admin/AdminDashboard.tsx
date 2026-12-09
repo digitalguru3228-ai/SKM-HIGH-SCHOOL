@@ -3294,6 +3294,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const form = e.currentTarget;
                 const name = (form.elements.namedItem('name') as HTMLInputElement).value;
                 const designation = (form.elements.namedItem('designation') as HTMLInputElement).value;
+                const role = (form.elements.namedItem('role') as HTMLSelectElement).value;
                 const department = (form.elements.namedItem('department') as HTMLInputElement).value;
                 const qualifications = (form.elements.namedItem('qualifications') as HTMLInputElement).value;
                 const experience_years = (form.elements.namedItem('experience_years') as HTMLInputElement).value;
@@ -3302,14 +3303,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 try {
                   if (editingItem) {
                     const updated = await api.updateStaff(editingItem.id, {
-                      name, designation, department, qualifications, experience_years, photo_url
+                      name, designation, role, department, qualifications, experience_years, photo_url
                     });
                     setStaff(staff.map(s => s.id === editingItem.id ? updated : s));
                     window.dispatchEvent(new CustomEvent('skm_staff_updated'));
                     showNotification('Faculty member updated.');
                   } else {
                     const created = await api.createStaff({
-                      name, designation, department, qualifications, experience_years, photo_url, role: 'secondary'
+                      name, designation, role, department, qualifications, experience_years, photo_url
                     });
                     setStaff([...staff, created]);
                     window.dispatchEvent(new CustomEvent('skm_staff_updated'));
@@ -3354,6 +3355,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">School Section *</label>
+                <select name="role" required defaultValue={editingItem?.role || 'secondary'} className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200'}`}>
+                  <option value="secondary">Secondary Section</option>
+                  <option value="higher_secondary">Higher Secondary Section</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

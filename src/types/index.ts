@@ -73,6 +73,7 @@ export interface Teacher {
   email?: string;
   isLead?: boolean;
   avatarColor?: string;
+  photoUrl?: string;
 }
 
 export interface Achievement {
