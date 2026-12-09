@@ -1802,12 +1802,15 @@ async function cmsRead(table: CmsTable, publishedOnly = false, orderBy = 'create
 
 async function cmsInsert(table: CmsTable, input: Record<string, any>) {
   if (!isSupabaseConfigured() || !supabase) throw new Error('Supabase is not configured.');
-  const payload = {
+  // The public.staff schema intentionally has no updated_at column.
+  // Do not send columns that are not present in a table: PostgREST rejects
+  // the entire INSERT with HTTP 400 when an unknown column is included.
+  const payload: Record<string, any> = {
     ...input,
     id: input.id || `${table.slice(0, 3)}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     created_at: input.created_at || new Date().toISOString(),
-    updated_at: new Date().toISOString(),
   };
+  if (table !== 'staff') payload.updated_at = new Date().toISOString();
   const { data, error } = await supabase.from(table).insert(payload).select('*').single();
   if (error) throw error;
   window.dispatchEvent(new CustomEvent('skm_cms_updated', { detail: { table, action: 'insert' } }));
@@ -1816,9 +1819,13 @@ async function cmsInsert(table: CmsTable, input: Record<string, any>) {
 
 async function cmsUpdate(table: CmsTable, id: string, input: Record<string, any>) {
   if (!isSupabaseConfigured() || !supabase) throw new Error('Supabase is not configured.');
-  const { id: _id, created_at: _created, ...safeInput } = input;
+  const { id: _id, created_at: _created, updated_at: _updated, ...safeInput } = input;
+  // staff has no updated_at column in supabase-schema.sql.
+  const updatePayload = table === 'staff'
+    ? safeInput
+    : { ...safeInput, updated_at: new Date().toISOString() };
   const { data, error } = await supabase.from(table)
-    .update({ ...safeInput, updated_at: new Date().toISOString() })
+    .update(updatePayload)
     .eq('id', id).select('*').single();
   if (error) throw error;
   window.dispatchEvent(new CustomEvent('skm_cms_updated', { detail: { table, action: 'update' } }));

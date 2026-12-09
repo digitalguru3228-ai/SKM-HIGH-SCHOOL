@@ -1,27 +1,21 @@
-# Faculty Add-to-Directory Fix
+# Faculty Add-to-Directory Fix (2026-12-09)
 
-## What was wrong
+## Root cause found in the uploaded source
 
-The previous `createStaff` implementation ignored the Supabase client's returned `error` object. Supabase normally returns `{ data, error }` rather than throwing for PostgREST failures. The UI therefore continued as if the faculty member had been created, then wrote a local fallback record. This could make the Add to Directory button appear to work while the database insert failed.
+The shared `bindCmsCrud('staff', ...)` call replaces the earlier custom staff CRUD methods. The actual form therefore uses the generic `cmsInsert()` / `cmsUpdate()` functions.
 
-The previous read path also swallowed Supabase errors and silently returned cached/fallback faculty data.
+Those generic functions were unconditionally adding an `updated_at` column to every table operation. However, `public.staff` in `supabase-schema.sql` does not define `updated_at`. PostgREST rejects the staff insert/update when it receives that unknown column (typically HTTP 400).
 
-## What changed
+## Changes
 
-- Faculty reads now surface the actual Supabase error instead of silently showing stale fallback data.
-- Faculty create/update/delete now check and throw on Supabase errors.
-- Create now uses `.insert(...).select('*').single()` and returns the row actually saved by Supabase.
-- Local storage is refreshed only after a successful database operation.
-- The faculty list no longer renders an `<img>` with an empty `src` when no profile image exists.
-- When Supabase is configured, the staff CRUD path no longer silently falls through to the legacy API/local-storage write path.
+- `cmsInsert()` now omits `updated_at` for `staff` while retaining it for the other CMS tables.
+- `cmsUpdate()` now omits `updated_at` for `staff` while retaining it for the other CMS tables.
+- The form and database field names were not changed.
 
-## Deploy
+## Deployment
 
-Replace the source with this project and deploy. No schema migration was added because the browser's HTTP 400 response alone does not identify the exact database schema mismatch. The updated admin form will now display the actual Supabase error (including its PostgREST code) instead of pretending the insert succeeded.
+Replace the project source with this ZIP and deploy it to Vercel. No SQL migration is required for this specific code fix because it aligns the payload with the existing `staff` table schema.
 
-## If the error still appears
+## Important verification note
 
-In the browser Network tab, open the failing request:
-`POST /rest/v1/staff?select=*`
-
-Copy the **Response** body (especially `message`, `details`, `hint`, and `code`). That response identifies whether the remote `staff` table has a schema mismatch, invalid column/type, or another constraint issue. Do not share API keys or authorization headers.
+The source patch was inspected, but a production Supabase insert cannot be tested from this environment. The local production build could not be completed because npm dependency installation did not finish in the available execution window. After deploying, test with a temporary faculty record and verify it appears after a page refresh. If it still fails, capture the exact POST `/rest/v1/staff` Response JSON (`code`, `message`, `details`, `hint`); do not share request headers or tokens.
