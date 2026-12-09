@@ -8,6 +8,28 @@ import { requireAuth, requireRoles, generateToken, AuthenticatedRequest } from '
 
 export const router = express.Router();
 
+
+// Server-side Resend integration. Never expose RESEND_API_KEY in the browser.
+const cleanText = (value: unknown, max = 2000) => String(value ?? '').replace(/[<>]/g, '').trim().slice(0, max);
+async function sendSchoolEmail(args: { to: string[]; subject: string; html: string; replyTo?: string }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+  if (!apiKey || !from) return { sent: false, reason: 'email_not_configured' };
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: args.to, subject: args.subject, html: args.html, ...(args.replyTo ? { reply_to: args.replyTo } : {}) })
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    console.error('[Email delivery failed]', response.status, detail.slice(0, 500));
+    return { sent: false, reason: 'provider_error' };
+  }
+  return { sent: true };
+}
+const schoolInbox = () => process.env.SCHOOL_NOTIFICATION_EMAIL || '';
+const emailLayout = (heading: string, rows: Array<[string, unknown]>) => `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#172033"><h2>${heading}</h2><table style="border-collapse:collapse;width:100%">${rows.map(([k,v])=>`<tr><td style="padding:9px;border-bottom:1px solid #ddd;font-weight:bold;width:35%">${cleanText(k,80)}</td><td style="padding:9px;border-bottom:1px solid #ddd">${cleanText(v,2000).replace(/\n/g,'<br>')}</td></tr>`).join('')}</table><p style="color:#667085;font-size:12px">SKM High School website notification</p></div>`;
+
 // Enable parsing
 router.use(express.json({ limit: '10mb' }));
 router.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -112,6 +134,40 @@ router.get('/public/faqs', (req, res) => {
   const items = db.getState().faqs.filter(f => f.status === 'published');
   items.sort((a, b) => a.sort_order - b.sort_order);
   res.json({ success: true, data: items });
+});
+
+// Contact form: send notification to school and optional acknowledgement to visitor.
+router.post('/public/contact', async (req, res) => {
+  const name = cleanText(req.body?.name, 120);
+  const phone = cleanText(req.body?.phone, 40);
+  const email = cleanText(req.body?.email, 160);
+  const subject = cleanText(req.body?.subject, 120);
+  const message = cleanText(req.body?.message, 3000);
+  if (!name || !phone || !subject || !message) return res.status(400).json({ success: false, error: 'Please complete all required fields.' });
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
+  const inbox = schoolInbox();
+  if (!inbox) return res.status(503).json({ success: false, error: 'School email notifications are not configured yet.' });
+  const notification = await sendSchoolEmail({ to: [inbox], subject: `Website contact: ${subject}`, replyTo: email || undefined, html: emailLayout('New website contact enquiry', [['Name',name],['Phone',phone],['Email',email || 'Not provided'],['Topic',subject],['Message',message]]) });
+  if (!notification.sent) return res.status(502).json({ success: false, error: 'Message could not be emailed. Please try again or contact the school by phone.' });
+  if (email) await sendSchoolEmail({ to: [email], subject: 'We received your message — SKM High School', html: emailLayout('Thank you for contacting SKM High School', [['Name',name],['Topic',subject],['Status','Your message has been received. The school administration will contact you.']]) });
+  return res.status(200).json({ success: true, message: 'Your message has been emailed to the school.' });
+});
+
+// Notification hook for records saved directly from the Supabase client.
+router.post('/public/notify-admission', async (req, res) => {
+  const student = cleanText(req.body?.student_name, 120);
+  const parent = cleanText(req.body?.parent_name, 120);
+  const phone = cleanText(req.body?.mobile_number, 40);
+  const email = cleanText(req.body?.email, 160);
+  const stream = cleanText(req.body?.stream, 120);
+  const appRef = cleanText(req.body?.application_no, 80);
+  if (!student || !parent || !phone) return res.status(400).json({ success: false, error: 'Missing required admission details.' });
+  const inbox = schoolInbox();
+  if (!inbox) return res.status(503).json({ success: false, error: 'School email notifications are not configured.' });
+  const sent = await sendSchoolEmail({ to: [inbox], subject: `New admission enquiry: ${student}`, replyTo: email || undefined, html: emailLayout('New admission enquiry received', [['Application reference',appRef],['Student',student],['Parent / Guardian',parent],['Class / Stream',stream],['Phone',phone],['Email',email || 'Not provided'],['Previous school',req.body?.previous_school],['Message',req.body?.message]]) });
+  if (!sent.sent) return res.status(502).json({ success: false, error: 'Admission saved, but notification email could not be sent.' });
+  if (email) await sendSchoolEmail({ to: [email], subject: `Admission enquiry received — ${appRef || 'SKM High School'}`, html: emailLayout('We received your admission enquiry', [['Reference',appRef],['Student',student],['Stream',stream],['Status','Your enquiry has been received. The school administration will contact you.']]) });
+  return res.json({ success: true });
 });
 
 // 8. Public Admission Enquiry Submission

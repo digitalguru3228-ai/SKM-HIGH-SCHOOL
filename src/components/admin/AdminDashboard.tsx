@@ -113,6 +113,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [confirmEmail, setConfirmEmail] = useState('');
   const [emailSaving, setEmailSaving] = useState(false);
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
 
   // Data states
   const [announcements, setAnnouncements] = useState<ApiAnnouncement[]>([]);
@@ -189,61 +190,80 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const loadAllData = async () => {
     setLoading(true);
-    try {
-      const [
-        statsData,
-        annData,
-        evtData,
-        galData,
-        docData,
-        stfData,
-        achData,
-        admData,
-        progData,
-        facData,
-        mileData,
-        faqData,
-        setData,
-        logData
-      ] = await Promise.all([
-        api.getAdminStats(),
-        api.getAdminAnnouncements(),
-        api.getAdminEvents(),
-        api.getAdminGallery(),
-        api.getAdminDocuments(),
-        api.getAdminStaff(),
-        api.getAdminAchievements(),
-        api.getAdminAdmissions(),
-        api.getAdminPrograms(),
-        api.getAdminFacilities(),
-        api.getAdminMilestones(),
-        api.getAdminFaqs(),
-        api.getAdminSettings(),
-        api.getAuditLogs()
-      ]);
+    const tasks = [
+      ['dashboard statistics', api.getAdminStats()],
+      ['announcements', api.getAdminAnnouncements()],
+      ['events', api.getAdminEvents()],
+      ['gallery', api.getAdminGallery()],
+      ['documents', api.getAdminDocuments()],
+      ['faculty', api.getAdminStaff()],
+      ['achievements', api.getAdminAchievements()],
+      ['admission enquiries', api.getAdminAdmissions()],
+      ['academic streams', api.getAdminPrograms()],
+      ['facilities', api.getAdminFacilities()],
+      ['legacy milestones', api.getAdminMilestones()],
+      ['FAQs', api.getAdminFaqs()],
+      ['school settings', api.getAdminSettings()],
+      ['audit logs', api.getAuditLogs()],
+    ] as const;
 
-      setStats(statsData);
-      setAnnouncements(annData);
-      setEvents(evtData);
-      setGallery(galData);
-      setDocuments(docData);
-      setStaff(stfData);
-      setAchievements(achData);
-      setAdmissions(admData);
-      setPrograms(progData);
-      setFacilities(facData);
-      setMilestones(mileData);
-      setFaqs(faqData);
-      setSettings(setData);
-      setAuditLogs(logData);
+    try {
+      const results = await Promise.allSettled(tasks.map(([, request]) => request));
+      const failures: string[] = [];
+      const valueAt = <T,>(index: number): T | undefined => {
+        const result = results[index];
+        if (result.status === 'fulfilled') return result.value as T;
+        failures.push(tasks[index][0]);
+        console.error(`Failed to load ${tasks[index][0]}:`, result.reason);
+        return undefined;
+      };
+
+      const statsData = valueAt<AdminStats>(0);
+      const annData = valueAt<ApiAnnouncement[]>(1);
+      const evtData = valueAt<ApiEvent[]>(2);
+      const galData = valueAt<ApiGalleryItem[]>(3);
+      const docData = valueAt<ApiDocument[]>(4);
+      const stfData = valueAt<ApiStaff[]>(5);
+      const achData = valueAt<ApiAchievement[]>(6);
+      const admData = valueAt<ApiAdmissionEnquiry[]>(7);
+      const progData = valueAt<ApiProgram[]>(8);
+      const facData = valueAt<ApiFacility[]>(9);
+      const mileData = valueAt<ApiMilestone[]>(10);
+      const faqData = valueAt<ApiFaq[]>(11);
+      const setData = valueAt<ApiSettings>(12);
+      const logData = valueAt<ApiAuditLog[]>(13);
+
+      if (statsData) setStats(statsData);
+      if (annData) setAnnouncements(annData);
+      if (evtData) setEvents(evtData);
+      if (galData) setGallery(galData);
+      if (docData) setDocuments(docData);
+      if (stfData) setStaff(stfData);
+      if (achData) setAchievements(achData);
+      if (admData) setAdmissions(admData);
+      if (progData) setPrograms(progData);
+      if (facData) setFacilities(facData);
+      if (mileData) setMilestones(mileData);
+      if (faqData) setFaqs(faqData);
+      if (setData) setSettings(setData);
+      if (logData) setAuditLogs(logData);
 
       if (currentUser.role === 'super_admin') {
-        const uList = await api.getAdminUsers();
-        setUserList(uList);
+        try {
+          const uList = await api.getAdminUsers();
+          setUserList(uList);
+        } catch (err) {
+          failures.push('administrator accounts');
+          console.error('Failed to load administrator accounts:', err);
+        }
+      }
+
+      if (failures.length) {
+        showNotification(`Some data could not be loaded: ${failures.join(', ')}. Other sections remain available.`, 'error');
       }
     } catch (err) {
-      console.error('Error fetching admin data:', err);
-      showNotification('Failed to load some dashboard data. Retrying...', 'error');
+      console.error('Unexpected admin dashboard loading error:', err);
+      showNotification('The dashboard could not finish loading. Check your connection and refresh.', 'error');
     } finally {
       setLoading(false);
     }
@@ -2121,8 +2141,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                if (announcementSaving) return;
+                setAnnouncementSaving(true);
+                try {
                 const form = e.currentTarget;
-                const title = (form.elements.namedItem('title') as HTMLInputElement).value;
+                const title = (form.elements.namedItem('title') as HTMLInputElement).value.trim();
                 const ref_no = (form.elements.namedItem('ref_no') as HTMLInputElement).value;
                 const category = (form.elements.namedItem('category') as HTMLSelectElement).value;
                 const summary = (form.elements.namedItem('summary') as HTMLTextAreaElement).value;
@@ -2164,6 +2187,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   showNotification('Announcement published to live website!');
                 }
                 setModalType(null);
+                } catch (err: any) {
+                  console.error('Announcement save failed:', err);
+                  showNotification(err?.message || 'Could not save the announcement. Check required fields and database permissions.', 'error');
+                } finally {
+                  setAnnouncementSaving(false);
+                }
               }}
               className="space-y-4 text-xs"
             >
@@ -2252,9 +2281,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold shadow-md shadow-amber-600/20 cursor-pointer"
+                  disabled={announcementSaving}
+                  className="px-5 py-2 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold shadow-md shadow-amber-600/20 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {editingItem ? 'Save Changes' : 'Publish Circular'}
+                  {announcementSaving ? 'Saving…' : editingItem ? 'Save Changes' : 'Publish Circular'}
                 </button>
               </div>
             </form>

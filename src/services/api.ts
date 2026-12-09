@@ -770,9 +770,14 @@ export const api = {
           status: 'new'
         });
         if (!error) {
+          // Email notification is server-side; admission submission remains successful if email provider is temporarily unavailable.
+          try {
+            const emailResponse = await fetch(`${API_BASE}/public/notify-admission`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...formattedPayload, application_no: appNo }) });
+            if (!emailResponse.ok) console.warn('[Email] Admission saved, but email notification was not delivered.');
+          } catch (emailError) { console.warn('[Email] Admission saved, but notification request failed.', emailError); }
           return {
             success: true,
-            message: 'Your admission inquiry has been confirmed and saved directly in Supabase. The admissions desk will contact you shortly.',
+            message: 'Your admission inquiry has been saved. The school administration will contact you shortly.',
             application_no: appNo
           };
         }

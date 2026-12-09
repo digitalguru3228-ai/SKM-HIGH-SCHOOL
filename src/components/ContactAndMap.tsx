@@ -37,13 +37,17 @@ export const ContactAndMap: React.FC<ContactAndMapProps> = ({ theme = 'dark' }) 
   const contactEmail = cmsContact.email || SCHOOL_INFO.email;
   const contactAddress = cmsContact.address || SCHOOL_INFO.shortName;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSending(true);
-    setTimeout(() => {
-      setIsSending(false);
+    try {
+      const response = await fetch('/api/public/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formState) });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Message could not be sent.');
       setIsSent(true);
-    }, 700);
+    } catch (error: any) {
+      window.alert(error?.message || 'Message could not be sent. Please try again.');
+    } finally { setIsSending(false); }
   };
 
   const handleCopyAddress = () => {
