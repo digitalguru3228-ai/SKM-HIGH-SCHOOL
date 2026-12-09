@@ -7,6 +7,11 @@ type PdfUploadFieldProps = {
   initialFileName?: string;
   initialFileSize?: string;
   initialFileUrl?: string;
+  urlFieldName?: string;
+  nameFieldName?: string;
+  sizeFieldName?: string;
+  label?: string;
+  folder?: string;
 };
 
 const MAX_PDF_SIZE = 25 * 1024 * 1024;
@@ -21,9 +26,14 @@ export const PdfUploadField: React.FC<PdfUploadFieldProps> = ({
   initialFileName = '',
   initialFileSize = '',
   initialFileUrl = '',
+  urlFieldName = 'file_url',
+  nameFieldName = 'file_name',
+  sizeFieldName = 'file_size',
+  label = 'Upload PDF',
+  folder = 'documents',
 }) => {
   const fileInput = useRef<HTMLInputElement>(null);
-  const [fileName, setFileName] = useState(initialFileName);
+  const [fileName, setFileName] = useState(initialFileName || (initialFileUrl ? 'Previously uploaded PDF' : ''));
   const [fileSize, setFileSize] = useState(initialFileSize);
   const [fileUrl, setFileUrl] = useState(initialFileUrl === '#' ? '' : initialFileUrl);
   const [uploading, setUploading] = useState(false);
@@ -46,7 +56,7 @@ export const PdfUploadField: React.FC<PdfUploadFieldProps> = ({
     const uniqueId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const path = `documents/${uniqueId}-${safeName}`;
+    const path = `${folder}/${uniqueId}-${safeName}`;
     setUploading(true);
     try {
       const { error: uploadError } = await supabase.storage
@@ -68,9 +78,9 @@ export const PdfUploadField: React.FC<PdfUploadFieldProps> = ({
 
   return (
     <div className="space-y-3">
-      <input type="hidden" name="file_name" value={fileName} />
-      <input type="hidden" name="file_size" value={fileSize} />
-      <input type="hidden" name="file_url" value={fileUrl} />
+      {nameFieldName && <input type="hidden" name={nameFieldName} value={fileName} />}
+      {sizeFieldName && <input type="hidden" name={sizeFieldName} value={fileSize} />}
+      <input type="hidden" name={urlFieldName} value={fileUrl} />
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border p-3 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
           <FileText className="shrink-0 text-rose-500" size={24} />
@@ -82,12 +92,12 @@ export const PdfUploadField: React.FC<PdfUploadFieldProps> = ({
         <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => uploadFile(event.target.files?.[0])} />
         <button type="button" disabled={uploading} onClick={() => fileInput.current?.click()} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60">
           {uploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-          {uploading ? 'Uploading…' : fileUrl ? 'Replace PDF' : 'Upload PDF'}
+          {uploading ? 'Uploading…' : fileUrl ? 'Replace PDF' : label}
         </button>
       </div>
       <div>
-        <label className="mb-1 block font-bold text-slate-500">Download URL</label>
-        <input type="url" value={fileUrl} onChange={(event) => setFileUrl(event.target.value)} placeholder="Upload a PDF or paste its public URL" className={inputClass} required />
+        <label className="mb-1 block font-bold text-slate-500">PDF URL (auto-filled after upload)</label>
+        <input name={`${urlFieldName}_visible`} type="url" value={fileUrl} onChange={(event) => setFileUrl(event.target.value)} placeholder="Upload a PDF or paste its public URL" className={inputClass} />
       </div>
       <p className="text-[11px] text-slate-500">PDF only · Maximum 25 MB. File name and size are filled automatically after upload.</p>
       {error && <p role="alert" className="text-xs font-semibold text-red-500">{error}</p>}

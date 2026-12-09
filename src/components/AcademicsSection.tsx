@@ -55,8 +55,11 @@ export const AcademicsSection: React.FC<AcademicsSectionProps> = ({
   };
 
   const handleDownloadSyllabus = () => {
+    const syllabusUrl = activeStream?.syllabus_url || activeStream?.syllabusUrl;
+    if (!syllabusUrl) return;
+    window.open(syllabusUrl, '_blank', 'noopener,noreferrer');
     setDownloaded(true);
-    setTimeout(() => setDownloaded(false), 2500);
+    window.setTimeout(() => setDownloaded(false), 2500);
   };
 
   const isDark = theme === 'dark';
@@ -195,7 +198,9 @@ export const AcademicsSection: React.FC<AcademicsSectionProps> = ({
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                 <button
                   onClick={handleDownloadSyllabus}
-                  className={`touch-target inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer active:scale-95 w-full sm:w-auto ${
+                  disabled={!activeStream?.syllabus_url && !activeStream?.syllabusUrl}
+                  title={(activeStream?.syllabus_url || activeStream?.syllabusUrl) ? 'Open stream syllabus PDF' : 'Syllabus has not been uploaded yet'}
+                  className={`touch-target disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer active:scale-95 w-full sm:w-auto ${
                     downloaded
                       ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
                       : isDark
@@ -204,7 +209,7 @@ export const AcademicsSection: React.FC<AcademicsSectionProps> = ({
                   }`}
                 >
                   <Download className="w-3.5 h-3.5 text-amber-500" />
-                  <span>{downloaded ? 'Syllabus Saved' : 'Download Syllabus (PDF)'}</span>
+                  <span>{downloaded ? 'Syllabus Opened' : ((activeStream?.syllabus_url || activeStream?.syllabusUrl) ? 'Download Syllabus (PDF)' : 'Syllabus Not Available')}</span>
                 </button>
 
                 <button

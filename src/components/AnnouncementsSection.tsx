@@ -62,11 +62,12 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({ them
         category: (a.category as any) || 'Circular',
         isUrgent: a.is_urgent,
         isPinned: a.is_pinned,
-        fileSize: a.file_size || 'PDF',
         refNo: a.ref_no,
         summary: a.summary,
         fullContent: a.full_content,
-        attachmentName: a.attachment_name
+        attachmentName: a.attachment_name,
+        attachmentUrl: a.attachment_url,
+        fileSize: a.file_size
       }));
     }
     return ANNOUNCEMENTS.map(a => ({
@@ -87,10 +88,14 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({ them
   }, [combinedList, selectedCategory, searchQuery]);
 
   const handleDownload = (item: any) => {
+    const url = item.attachmentUrl || item.attachment_url;
+    if (!url || url === '#') {
+      setActiveAnnouncement(item);
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
     setDownloadSuccess(item.id);
-    setTimeout(() => {
-      setDownloadSuccess(null);
-    }, 3000);
+    window.setTimeout(() => setDownloadSuccess(null), 2500);
   };
 
   const handleShare = (item: any) => {
@@ -425,13 +430,18 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({ them
                 <span>{copiedLink ? 'Link Copied!' : 'Share Circular'}</span>
               </button>
 
-              <button
-                onClick={() => handleDownload(activeAnnouncement)}
+              { (activeAnnouncement.attachmentUrl || activeAnnouncement.attachment_url) && (
+              <a
+                href={activeAnnouncement.attachmentUrl || activeAnnouncement.attachment_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                download
                 className="touch-target inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 active:scale-95 transition-transform cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>Download Official Circular PDF</span>
-              </button>
+              </a>
+              )}
             </div>
 
           </div>

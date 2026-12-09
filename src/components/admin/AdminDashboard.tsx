@@ -2126,6 +2126,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const ref_no = (form.elements.namedItem('ref_no') as HTMLInputElement).value;
                 const category = (form.elements.namedItem('category') as HTMLSelectElement).value;
                 const summary = (form.elements.namedItem('summary') as HTMLTextAreaElement).value;
+                const attachment_name = (form.elements.namedItem('attachment_name') as HTMLInputElement | null)?.value || '';
+                const attachment_url = (form.elements.namedItem('attachment_url') as HTMLInputElement | null)?.value || '';
+                const file_size = (form.elements.namedItem('attachment_size') as HTMLInputElement | null)?.value || '';
                 const is_urgent = (form.elements.namedItem('is_urgent') as HTMLInputElement).checked;
                 const is_pinned = (form.elements.namedItem('is_pinned') as HTMLInputElement).checked;
 
@@ -2135,6 +2138,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ref_no,
                     category,
                     summary,
+                    attachment_name,
+                    attachment_url,
+                    file_size,
                     is_urgent,
                     is_pinned
                   });
@@ -2147,6 +2153,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     category,
                     summary,
                     full_content: summary,
+                    attachment_name,
+                    attachment_url,
+                    file_size,
                     is_urgent,
                     is_pinned,
                     status: 'published'
@@ -2204,6 +2213,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   defaultValue={editingItem?.summary || ''}
                   placeholder="Provide comprehensive details for students and parents..."
                   className={`w-full p-2.5 rounded-xl border font-medium ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
+                />
+              </div>
+
+              <div className={`rounded-2xl border p-3 ${isDark ? 'border-slate-800 bg-slate-950/50' : 'border-slate-200 bg-slate-50'}`}>
+                <label className="block font-bold text-slate-500 mb-2">Attach Circular / Admission PDF (optional)</label>
+                <PdfUploadField
+                  isDark={isDark}
+                  initialFileName={editingItem?.attachment_name || ''}
+                  initialFileSize={editingItem?.file_size || ''}
+                  initialFileUrl={editingItem?.attachment_url || ''}
+                  urlFieldName="attachment_url"
+                  nameFieldName="attachment_name"
+                  sizeFieldName="attachment_size"
+                  folder="announcements"
+                  label="Upload Announcement PDF"
                 />
               </div>
 
@@ -2392,6 +2416,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const featuresRaw = (form.elements.namedItem('key_features') as HTMLInputElement).value;
                 const careerRaw = (form.elements.namedItem('career_paths') as HTMLInputElement).value;
                 const status = (form.elements.namedItem('status') as HTMLSelectElement).value as 'published' | 'draft';
+                const syllabus_url = (form.elements.namedItem('syllabus_url') as HTMLInputElement | null)?.value || '';
 
                 const subjects = subjectsRaw.split(',').map(s => s.trim()).filter(Boolean);
                 const key_features = featuresRaw.split(',').map(s => s.trim()).filter(Boolean);
@@ -2400,13 +2425,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 try {
                   if (editingItem) {
                     const updated = await api.updateAdminProgram(editingItem.id, {
-                      title, subtitle, badge, grades, icon, description, subjects, key_features, career_paths, status
+                      title, subtitle, badge, grades, icon, description, subjects, key_features, career_paths, syllabus_url, status
                     });
                     setPrograms(programs.map(p => p.id === editingItem.id ? updated : p));
                     showNotification('Academic stream updated.');
                   } else {
                     const created = await api.createAdminProgram({
-                      title, subtitle, badge, grades, icon, description, subjects, key_features, career_paths, status
+                      title, subtitle, badge, grades, icon, description, subjects, key_features, career_paths, syllabus_url, status
                     });
                     setPrograms([...programs, created]);
                     showNotification('Academic stream added to website!');
@@ -2529,6 +2554,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     className={`w-full p-2.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                   />
                 </div>
+              </div>
+
+              <div className={`rounded-2xl border p-3 ${isDark ? 'border-slate-800 bg-slate-950/50' : 'border-slate-200 bg-slate-50'}`}>
+                <label className="block font-bold text-slate-500 mb-2">Stream Syllabus PDF (optional)</label>
+                <PdfUploadField
+                  isDark={isDark}
+                  initialFileUrl={editingItem?.syllabus_url || ''}
+                  urlFieldName="syllabus_url"
+                  nameFieldName=""
+                  sizeFieldName=""
+                  folder="syllabus"
+                  label="Upload Syllabus PDF"
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
