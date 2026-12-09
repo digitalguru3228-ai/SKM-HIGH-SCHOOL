@@ -1289,157 +1289,127 @@ async login(email: string, password: string) {
     if (!json.success) throw new Error(json.error || 'Failed to delete document');
   },
 
-  // Staff CRUD
+  // Staff CRUD — Supabase is the source of truth when configured.
   async getAdminStaff(): Promise<ApiStaff[]> {
     if (isSupabaseConfigured() && supabase) {
-      try {
-        const { data, error } = await supabase.from('staff').select('*').order('sort_order', { ascending: true });
-        if (!error && data && data.length > 0) {
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('skm_cms_staff', JSON.stringify(data));
-          }
-          return data as ApiStaff[];
-        }
-      } catch (err) {
-        console.warn('[Supabase getAdminStaff fallback]', err);
+      const { data, error } = await supabase
+        .from('staff')
+        .select('*')
+        .order('sort_order', { ascending: true });
+      if (error) {
+        console.error('[Supabase getAdminStaff]', error);
+        throw new Error(`Could not load faculty: ${error.message}${error.code ? ` ( ${error.code} )` : ''}`);
       }
+      const rows = (data || []) as ApiStaff[];
+      if (typeof window !== 'undefined') localStorage.setItem('skm_cms_staff', JSON.stringify(rows));
+      return rows;
     }
 
     const local = typeof window !== 'undefined' ? localStorage.getItem('skm_cms_staff') : null;
-    const fallback = local ? JSON.parse(local) : FALLBACK_STAFF;
-    try {
-      const res = await fetch(`${API_BASE}/admin/staff`, {
-        headers: this.getAuthHeaders()
-      });
-      const json = await safeParseResponse(res);
-      if (Array.isArray(json.data)) {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('skm_cms_staff', JSON.stringify(json.data));
-        }
-        return json.data;
-      }
-      return fallback;
-    } catch {
-      return fallback;
-    }
+    return local ? JSON.parse(local) as ApiStaff[] : FALLBACK_STAFF;
   },
 
   async createStaff(data: Partial<ApiStaff>): Promise<ApiStaff> {
     const newStaffItem: ApiStaff = {
-      id: `stf_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-      name: data.name || 'New Faculty',
+      id: `stf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      name: (data.name || '').trim(),
       role: data.role || data.designation || 'Teacher',
-      designation: data.designation || 'Lecturer',
-      department: data.department || 'secondary',
-      qualifications: data.qualifications || 'B.Sc., B.Ed.',
-      experience_years: data.experience_years || '5+ Years',
-      subjects: Array.isArray(data.subjects) ? data.subjects : (data.subjects ? [data.subjects] : ['General']),
+      designation: (data.designation || '').trim(),
+      department: (data.department || 'General').trim(),
+      qualifications: data.qualifications || '',
+      experience_years: data.experience_years || '',
+      subjects: Array.isArray(data.subjects) ? data.subjects : (data.subjects ? [data.subjects as unknown as string] : []),
       achievements: data.achievements || '',
       email: data.email || '',
-      photo_url: data.photo_url || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&auto=format&fit=crop&q=80',
+      photo_url: data.photo_url || '',
       is_lead: !!data.is_lead,
-      sort_order: 99,
+      sort_order: data.sort_order ?? 99,
       status: data.status || 'published',
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
     };
 
+    if (!newStaffItem.name || !newStaffItem.designation) {
+      throw new Error('Faculty name and designation are required.');
+    }
+
     if (isSupabaseConfigured() && supabase) {
-      try {
-        await supabase.from('staff').insert(newStaffItem);
-      } catch (err) {
-        console.warn('[Supabase createStaff error]', err);
+      const { data: saved, error } = await supabase
+        .from('staff')
+        .insert(newStaffItem)
+        .select('*')
+        .single();
+      if (error) {
+        console.error('[Supabase createStaff]', { code: error.code, message: error.message, details: error.details, hint: error.hint });
+        throw new Error(`Faculty was not saved: ${error.message}${error.code ? ` ( ${error.code} )` : ''}${error.hint ? ` — ${error.hint}` : ''}`);
       }
+      const row = saved as ApiStaff;
+      if (typeof window !== 'undefined') {
+        const list = await this.getAdminStaff();
+        localStorage.setItem('skm_cms_staff', JSON.stringify(list));
+        window.dispatchEvent(new CustomEvent('skm_staff_updated'));
+      }
+      return row;
     }
 
-    try {
-      const res = await fetch(`${API_BASE}/admin/staff`, {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-        body: JSON.stringify(data)
-      });
-      const json = await safeParseResponse(res);
-      if (json.success && json.data) {
-        Object.assign(newStaffItem, json.data);
-      }
-    } catch (e) {
-      console.warn('[API] Server createStaff bypassed, saving locally:', e);
-    }
-
+    const list = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('skm_cms_staff') || '[]') as ApiStaff[] : [];
+    list.push(newStaffItem);
     if (typeof window !== 'undefined') {
-      const currentList: ApiStaff[] = await this.getAdminStaff();
-      currentList.push(newStaffItem);
-      localStorage.setItem('skm_cms_staff', JSON.stringify(currentList));
+      localStorage.setItem('skm_cms_staff', JSON.stringify(list));
       window.dispatchEvent(new CustomEvent('skm_staff_updated'));
-      window.dispatchEvent(new Event('storage'));
     }
     return newStaffItem;
   },
 
   async updateStaff(id: string, data: Partial<ApiStaff>): Promise<ApiStaff> {
     if (isSupabaseConfigured() && supabase) {
-      try {
-        await supabase.from('staff').update(data).eq('id', id);
-      } catch (err) {
-        console.warn('[Supabase updateStaff error]', err);
+      const { data: saved, error } = await supabase
+        .from('staff')
+        .update(data)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) {
+        console.error('[Supabase updateStaff]', error);
+        throw new Error(`Faculty update failed: ${error.message}${error.code ? ` ( ${error.code} )` : ''}`);
       }
-    }
-
-    let updatedStaff: ApiStaff | null = null;
-    try {
-      const res = await fetch(`${API_BASE}/admin/staff/${id}`, {
-        method: 'PUT',
-        headers: this.getAuthHeaders(),
-        body: JSON.stringify(data)
-      });
-      const json = await safeParseResponse(res);
-      if (json.success && json.data) {
-        updatedStaff = json.data;
-      }
-    } catch (e) {
-      console.warn('[API] Server updateStaff bypassed, saving locally:', e);
-    }
-
-    if (typeof window !== 'undefined') {
-      const currentList: ApiStaff[] = await this.getAdminStaff();
-      const idx = currentList.findIndex(s => s.id === id);
-      if (idx !== -1) {
-        currentList[idx] = { ...currentList[idx], ...data };
-        updatedStaff = currentList[idx];
-        localStorage.setItem('skm_cms_staff', JSON.stringify(currentList));
+      const row = saved as ApiStaff;
+      if (typeof window !== 'undefined') {
+        const list = await this.getAdminStaff();
+        localStorage.setItem('skm_cms_staff', JSON.stringify(list));
         window.dispatchEvent(new CustomEvent('skm_staff_updated'));
-        window.dispatchEvent(new Event('storage'));
       }
+      return row;
     }
-
-    return updatedStaff || (data as ApiStaff);
+    const list = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('skm_cms_staff') || '[]') as ApiStaff[] : [];
+    const updated = list.map(item => item.id === id ? { ...item, ...data } : item);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('skm_cms_staff', JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('skm_staff_updated'));
+    }
+    const row = updated.find(item => item.id === id);
+    if (!row) throw new Error('Faculty member not found.');
+    return row;
   },
 
   async deleteStaff(id: string): Promise<void> {
     if (isSupabaseConfigured() && supabase) {
-      try {
-        await supabase.from('staff').delete().eq('id', id);
-      } catch (err) {
-        console.warn('[Supabase deleteStaff error]', err);
+      const { error } = await supabase.from('staff').delete().eq('id', id);
+      if (error) {
+        console.error('[Supabase deleteStaff]', error);
+        throw new Error(`Faculty deletion failed: ${error.message}`);
       }
+      const list = await this.getAdminStaff();
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('skm_cms_staff', JSON.stringify(list));
+        window.dispatchEvent(new CustomEvent('skm_staff_updated'));
+      }
+      return;
     }
-
-    try {
-      const res = await fetch(`${API_BASE}/admin/staff/${id}`, {
-        method: 'DELETE',
-        headers: this.getAuthHeaders()
-      });
-      await safeParseResponse(res);
-    } catch (e) {
-      console.warn('[API] Server staff delete bypassed:', e);
-    }
-
-    // Immediately update local store so actual site faculty list reflects the removal instantly
     if (typeof window !== 'undefined') {
-      const currentList: ApiStaff[] = await this.getAdminStaff();
-      const updatedList = currentList.filter(s => s.id !== id);
-      localStorage.setItem('skm_cms_staff', JSON.stringify(updatedList));
+      const list = JSON.parse(localStorage.getItem('skm_cms_staff') || '[]') as ApiStaff[];
+      const updated = list.filter(item => item.id !== id);
+      localStorage.setItem('skm_cms_staff', JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('skm_staff_updated'));
-      window.dispatchEvent(new Event('storage'));
     }
   },
 

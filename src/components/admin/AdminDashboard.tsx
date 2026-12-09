@@ -1377,7 +1377,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <img src={st.photo_url} alt={st.name} className="w-12 h-12 rounded-xl object-cover" />
+                          {st.photo_url ? <img src={st.photo_url} alt={st.name} className="w-12 h-12 rounded-xl object-cover" /> : <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-500">{st.name?.charAt(0) || '?'}</div>}
                           <div>
                             <h4 className="text-xs font-bold text-slate-900 dark:text-white">{st.name}</h4>
                             <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">{st.designation}</p>
