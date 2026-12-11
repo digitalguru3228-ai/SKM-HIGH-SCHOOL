@@ -2,7 +2,7 @@ import oldFounder from './images/Old_Founder_SKM.jpeg';
 
 export const IMAGES = {
   logo: '/images/school_logo_emblem_1787106394132.jpg',
-  building: '/images/skm_building_real_1787194137584.jpg',
+  building: '/images/orig_0_1623005300.jpg',
   president: '/images/president_portrait_1787106428477.jpg',
   oldFounder: '/images/Old_Founder_SKM.jpeg',
   physicsLab: '/images/skm_physics_lab_1787194159238.jpg',
