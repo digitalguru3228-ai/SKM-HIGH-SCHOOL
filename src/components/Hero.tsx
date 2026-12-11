@@ -220,7 +220,7 @@ export const Hero: React.FC<HeroProps> = ({
                         {settings?.school_name || 'SKM High School, Kanodar'}
                       </p>
                     </div>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-white-300 border border-emerald-500/30 font-semibold flex items-center gap-1">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-white-500 border border-emerald-500/30 font-semibold flex items-center gap-1">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       GSEB Center
                     </span>
