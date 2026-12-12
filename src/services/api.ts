@@ -1559,22 +1559,22 @@ async login(email: string, password: string) {
   },
 
   async updateAdminSettings(data: Partial<ApiSettings>): Promise<ApiSettings> {
-    if (isSupabaseConfigured() && supabase) {
-      try {
-        await supabase.from('settings').upsert({ id: 'current', ...data });
-      } catch (err) {
-        console.warn('[Supabase updateAdminSettings error]', err);
-      }
+    if (!isSupabaseConfigured() || !supabase) {
+      throw new Error('Supabase is not configured. Settings were not saved.');
     }
-
-    const res = await fetch(`${API_BASE}/admin/settings`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(data)
-    });
-    const json = await safeParseResponse(res);
-    if (!json.success) throw new Error(json.error || 'Failed to update settings');
-    return json.data;
+    const { data: saved, error } = await supabase
+      .from('settings')
+      .upsert({ id: 'current', ...data }, { onConflict: 'id' })
+      .select('*')
+      .single();
+    if (error) {
+      console.error('[Supabase updateAdminSettings]', {
+        code: error.code, message: error.message, details: error.details, hint: error.hint,
+      });
+      throw new Error(`Settings were not saved: ${error.message}${error.code ? ` (${error.code})` : ''}`);
+    }
+    window.dispatchEvent(new CustomEvent('skm_cms_updated', { detail: { table: 'settings', action: 'update' } }));
+    return saved as ApiSettings;
   },
 
   // Programs / Academic Streams
@@ -1800,17 +1800,21 @@ async function cmsRead(table: CmsTable, publishedOnly = false, orderBy = 'create
   return data || [];
 }
 
+const CMS_TABLES_WITH_UPDATED_AT = new Set<CmsTable>([
+  'announcements', 'events', 'admissions', 'programs', 'facilities', 'milestones',
+]);
+
 async function cmsInsert(table: CmsTable, input: Record<string, any>) {
   if (!isSupabaseConfigured() || !supabase) throw new Error('Supabase is not configured.');
-  // The public.staff schema intentionally has no updated_at column.
-  // Do not send columns that are not present in a table: PostgREST rejects
-  // the entire INSERT with HTTP 400 when an unknown column is included.
+  // Match the real schema: gallery, documents, staff, achievements and faqs
+  // do not have updated_at. Sending unknown columns causes PostgREST HTTP 400.
   const payload: Record<string, any> = {
     ...input,
     id: input.id || `${table.slice(0, 3)}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     created_at: input.created_at || new Date().toISOString(),
   };
-  if (table !== 'staff') payload.updated_at = new Date().toISOString();
+  if (CMS_TABLES_WITH_UPDATED_AT.has(table)) payload.updated_at = new Date().toISOString();
+  else delete payload.updated_at;
   const { data, error } = await supabase.from(table).insert(payload).select('*').single();
   if (error) throw error;
   window.dispatchEvent(new CustomEvent('skm_cms_updated', { detail: { table, action: 'insert' } }));
@@ -1820,10 +1824,10 @@ async function cmsInsert(table: CmsTable, input: Record<string, any>) {
 async function cmsUpdate(table: CmsTable, id: string, input: Record<string, any>) {
   if (!isSupabaseConfigured() || !supabase) throw new Error('Supabase is not configured.');
   const { id: _id, created_at: _created, updated_at: _updated, ...safeInput } = input;
-  // staff has no updated_at column in supabase-schema.sql.
-  const updatePayload = table === 'staff'
-    ? safeInput
-    : { ...safeInput, updated_at: new Date().toISOString() };
+  // Only tables that actually define updated_at may receive that field.
+  const updatePayload = CMS_TABLES_WITH_UPDATED_AT.has(table)
+    ? { ...safeInput, updated_at: new Date().toISOString() }
+    : safeInput;
   const { data, error } = await supabase.from(table)
     .update(updatePayload)
     .eq('id', id).select('*').single();

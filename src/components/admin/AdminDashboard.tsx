@@ -114,6 +114,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [confirmEmail, setConfirmEmail] = useState('');
   const [emailSaving, setEmailSaving] = useState(false);
   const [announcementSaving, setAnnouncementSaving] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
 
   // Data states
   const [announcements, setAnnouncements] = useState<ApiAnnouncement[]>([]);
@@ -1998,13 +1999,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     <button
+                      type="button"
+                      disabled={settingsSaving}
                       onClick={async () => {
-                        await api.updateAdminSettings(settings);
-                        showNotification('School settings, Hero configuration, and leadership message saved successfully!');
+                        if (!settings) return;
+                        setSettingsSaving(true);
+                        try {
+                          const saved = await api.updateAdminSettings(settings);
+                          setSettings(saved);
+                          showNotification('School settings saved successfully.');
+                        } catch (err: any) {
+                          console.error('[Admin settings save]', err);
+                          showNotification(err?.message || 'Settings could not be saved. Check Supabase permissions and table schema.', 'error');
+                        } finally {
+                          setSettingsSaving(false);
+                        }
                       }}
-                      className="px-6 py-2.5 rounded-xl font-bold text-xs text-white bg-amber-600 hover:bg-amber-700 transition-all cursor-pointer shadow-md"
+                      className="px-6 py-2.5 rounded-xl font-bold text-xs text-white bg-amber-600 hover:bg-amber-700 transition-all cursor-pointer shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      Save Changes to Live Website
+                      {settingsSaving ? 'Saving…' : 'Save Changes to Live Website'}
                     </button>
                   </div>
                 </div>
